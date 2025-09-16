@@ -1,0 +1,254 @@
+services:
+  # System & Utilities
+  caddy:
+    image: caddy:latest
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ${CONF_DIR}/caddy/Caddyfile:/etc/caddy/Caddyfile
+      - ${CONF_DIR}/caddy/data:/data
+      - ${CONF_DIR}/caddy/config:/config
+    networks:
+      - proxy
+
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    restart: unless-stopped
+    ports:
+      - "9443:9443"
+      - "8000:8000"
+      - "9000:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${CONF_DIR}/portainer/data:/data
+    networks:
+      - proxy
+
+  glance:
+    image: glanceapp/glance
+    container_name: glance
+    restart: unless-stopped
+    ports:
+      - "8072:8080"
+    volumes:
+      - ${CONF_DIR}/glance:/app/config
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - proxy
+
+  # Media Stack
+  plex:
+    image: lscr.io/linuxserver/plex:latest
+    container_name: plex
+    restart: unless-stopped
+    ports:
+      - "32400:32400/tcp"
+      - "3005:3005/tcp"
+      - "8324:8324/tcp"
+      - "32469:32469/tcp"
+      - "1900:1900/udp"
+      - "32410:32410/udp"
+      - "32412:32412/udp"
+      - "32413:32413/udp"
+      - "32414:32414/udp"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+      - VERSION=docker
+      - PLEX_CLAIM=${PLEX_CLAIM}
+    volumes:
+      - ${CONF_DIR}/plex:/config
+      - ${MNT_HDD_DIR}/media/tv:/tv
+      - ${MNT_HDD_DIR}/media/movies:/movies
+    networks:
+      - proxy
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      - "6881:6881"
+      - "6881:6881/udp"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+      - WEBUI_PORT=8080
+    volumes:
+      - ${CONF_DIR}/qbittorrent:/config
+      - ${MNT_HDD_DIR}/torrent:/torrents
+      - ${MNT_HDD_DIR}/downloads:/downloads
+    networks:
+      - proxy
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    restart: unless-stopped
+    ports:
+      - "8989:8989"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - ${CONF_DIR}/sonarr:/config
+      - ${MNT_HDD_DIR}/media/tv:/tv
+      - ${MNT_HDD_DIR}/downloads:/downloads
+    networks:
+      - proxy
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    restart: unless-stopped
+    ports:
+      - "7878:7878"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - ${CONF_DIR}/radarr:/config
+      - ${MNT_HDD_DIR}/media/movies:/movies
+      - ${MNT_HDD_DIR}/downloads:/downloads
+    networks:
+      - proxy
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    restart: unless-stopped
+    ports:
+      - "9696:9696"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - ${CONF_DIR}/prowlarr:/config
+    networks:
+      - proxy
+
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    restart: unless-stopped
+    ports:
+      - "6767:6767"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - ${CONF_DIR}/bazarr/config:/config
+      - ${MNT_HDD_DIR}/media/movies:/movies
+      - ${MNT_HDD_DIR}/media/tv:/tv
+    networks:
+      - proxy
+
+  overseerr:
+    image: sctx/overseerr:latest
+    container_name: overseerr
+    restart: unless-stopped
+    ports:
+      - "5055:5055"
+    environment:
+      - LOG_LEVEL=debug
+      - TZ=${TZ}
+      - PORT=5055
+    volumes:
+      - ${CONF_DIR}/overseerr:/app/config
+    networks:
+      - proxy
+
+  tautulli:
+    image: ghcr.io/tautulli/tautulli
+    container_name: tautulli
+    restart: unless-stopped
+    ports:
+      - "8181:8181"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - ${CONF_DIR}/tautulli:/config
+    networks:
+      - proxy
+
+  plextraktsync:
+    image: ghcr.io/taxel/plextraktsync
+    container_name: plextraktsync
+    restart: on-failure:2
+    command: sync
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ}
+    volumes:
+      - ${CONF_DIR}/plextraktsync:/config
+    networks:
+      - proxy
+
+  # Smart Home 
+  homeassistant:
+    image: "ghcr.io/home-assistant/home-assistant:stable"
+    container_name: homeassistant
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - "8123:8123"
+    volumes:
+      - /run/dbus:/run/dbus:ro
+      - ${CONF_DIR}/homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - proxy
+
+  zigbee2mqtt:
+    image: koenkk/zigbee2mqtt
+    container_name: zigbee2mqtt
+    restart: unless-stopped
+    ports:
+      - "8092:8091"
+    environment:
+      - TZ=${TZ}
+    volumes:
+      - ${CONF_DIR}/zigbee2mqtt:/app/data
+      - /run/udev:/run/udev:ro
+    devices:
+      - /dev/serial/by-id/usb-Nabu_Casa_SkyConnect_v1.0_18cda6b0a196ed118547be98a7669f5d-if00-port0:/dev/ttyUSB0
+    networks:
+      - proxy
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: mosquitto
+    restart: unless-stopped
+    command: "mosquitto -c /mosquitto-no-auth.conf"
+    ports:
+      - "1883:1883"
+      - "8883:8883"
+      - "9001:9001"
+    volumes:
+      - ${CONF_DIR}/mosquitto:/mosquitto
+      - ${CONF_DIR}/mosquitto/conf:/mosquitto/config
+      - ${CONF_DIR}/mosquitto/data:/mosquitto/data
+      - ${CONF_DIR}/mosquitto/log:/mosquitto/log
+    networks:
+      - proxy
+
+# Shared Network
+networks:
+  proxy:
+    driver: bridge
