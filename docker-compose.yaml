@@ -94,7 +94,7 @@ services:
       - ${MNT_HDD_DIR}/media/tv:/tv
       - ${MNT_HDD_DIR}/media/movies:/movies
     environment:
-      - JELLYFIN_PublishedServerUrl=http://media.${PI_INTERNET_URL}
+      - JELLYFIN_PublishedServerUrl=http://media.${ROOT_DOMAIN}
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     networks:
@@ -187,7 +187,7 @@ services:
       - proxy
 
   seerr:
-    image: ghcr.io/fallenbagel/jellyseerr:latest
+    image: ghcr.io/seerr-team/seerr:sha-3ee6966
     container_name: seerr
     init: true
     restart: unless-stopped
@@ -214,6 +214,26 @@ services:
       - TZ=${TZ}
     volumes:
       - ${CONF_DIR}/tautulli:/config
+    networks:
+      - proxy
+
+  posterizarr:
+    image: ghcr.io/fscorrupt/posterizarr:latest
+    container_name: posterizarr
+    hostname: posterizarr
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "8001:8000"
+    environment:
+      - TZ=${TZ}
+      - TERM=xterm
+      - RUN_TIME=disabled
+    volumes:
+      - ${CONF_DIR}/posterizarr:/config:rw
+      - ${CONF_DIR}/posterizarr/assets:/assets:rw
+      - ${CONF_DIR}/posterizarr/assetsbackup:/assetsbackup:rw
+      - ${CONF_DIR}/posterizarr/manualassets:/manualassets:rw
     networks:
       - proxy
 
