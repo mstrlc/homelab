@@ -1,5 +1,13 @@
+networks:
+  proxy:
+    driver: bridge
+
 services:
-  # System & Utilities
+
+  # ==========================================
+  # MARK: System & Utilities
+  # ==========================================
+
   caddy:
     image: caddy:latest
     container_name: caddy
@@ -42,7 +50,10 @@ services:
     networks:
       - proxy
 
-  # Media Stack
+  # ==========================================
+  # MARK: Media Stack
+  # ==========================================
+
   plex:
     image: lscr.io/linuxserver/plex:latest
     container_name: plex
@@ -67,6 +78,25 @@ services:
       - ${CONF_DIR}/plex:/config
       - ${MNT_HDD_DIR}/media/tv:/tv
       - ${MNT_HDD_DIR}/media/movies:/movies
+    networks:
+      - proxy
+
+  jellyfin:
+    image: jellyfin/jellyfin
+    container_name: jellyfin
+    restart: unless-stopped
+    ports:
+      - "8096:8096/tcp"
+      - "7359:7359/udp"
+    volumes:
+      - ${CONF_DIR}/jellyfin:/config
+      - ${CONF_DIR}/jellyfin/cache:/cache
+      - ${MNT_HDD_DIR}/media/tv:/tv
+      - ${MNT_HDD_DIR}/media/movies:/movies
+    environment:
+      - JELLYFIN_PublishedServerUrl=http://media.${PI_INTERNET_URL}
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     networks:
       - proxy
 
@@ -156,9 +186,10 @@ services:
     networks:
       - proxy
 
-  overseerr:
-    image: sctx/overseerr:latest
-    container_name: overseerr
+  seerr:
+    image: ghcr.io/fallenbagel/jellyseerr:latest
+    container_name: seerr
+    init: true
     restart: unless-stopped
     ports:
       - "5055:5055"
@@ -167,7 +198,7 @@ services:
       - TZ=${TZ}
       - PORT=5055
     volumes:
-      - ${CONF_DIR}/overseerr:/app/config
+      - ${CONF_DIR}/seerr:/app/config
     networks:
       - proxy
 
@@ -200,20 +231,23 @@ services:
     networks:
       - proxy
 
-  # Smart Home 
+  # ==========================================
+  # MARK: Smart Home
+  # ==========================================
+
   homeassistant:
     image: "ghcr.io/home-assistant/home-assistant:stable"
     container_name: homeassistant
     restart: unless-stopped
     privileged: true
-    ports:
-      - "8123:8123"
+    network_mode: host
     volumes:
       - /run/dbus:/run/dbus:ro
       - ${CONF_DIR}/homeassistant:/config
       - /etc/localtime:/etc/localtime:ro
-    networks:
-      - proxy
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
 
   zigbee2mqtt:
     image: koenkk/zigbee2mqtt
@@ -248,7 +282,28 @@ services:
     networks:
       - proxy
 
-# Shared Network
-networks:
-  proxy:
-    driver: bridge
+  matter-server:
+    image: ghcr.io/matter-js/python-matter-server:stable
+    container_name: matter-server
+    restart: unless-stopped
+    network_mode: host
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - ${USERDIR:-$HOME}/docker/matter-server/data:/data/
+      - /run/dbus:/run/dbus:ro
+
+  # ==========================================
+  # MARK: Tools
+  # ==========================================
+
+  actual:
+    image: docker.io/actualbudget/actual-server:latest
+    container_name: actual
+    restart: unless-stopped
+    ports:
+      - '5006:5006'
+    volumes:
+      - ${CONF_DIR}/actual:/data
+    networks:
+      - proxy
